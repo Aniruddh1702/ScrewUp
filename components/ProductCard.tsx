@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { CategoryIcon } from "@/components/CategoryIcon";
+import { Clock, MapPin, ShieldCheck } from "lucide-react";
+import { ProductImage } from "@/components/ProductImage";
 import { Button } from "@/components/ui/Button";
 import type { ISparePart } from "@/models/Inventory";
 
@@ -19,46 +20,54 @@ export function ProductCard({
   onDispatch,
 }: ProductCardProps) {
   const inStock = part.stockQty > 0;
-  const lowStock = part.stockQty > 0 && part.stockQty <= 3;
 
   if (viewMode === "list") {
     return (
       <div
+        role="button"
+        tabIndex={0}
         onClick={() => onOpenDetail(part)}
-        className="flex cursor-pointer flex-col justify-between gap-4 rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:flex-row sm:items-center"
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onOpenDetail(part);
+          }
+        }}
+        className="group flex cursor-pointer flex-col justify-between gap-4 rounded-2xl bg-[#F1F3F2] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#E7EAE8] sm:flex-row sm:items-center"
       >
-        <div className="flex items-start gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#F3F4F6] text-[#6B7280]">
-            <CategoryIcon category={part.category} className="h-5 w-5" />
+        <div className="flex min-w-0 items-center gap-4">
+          <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-white">
+            <ProductImage
+              partCode={part.partCode}
+              name={part.name}
+              category={part.category}
+              subcategory={part.subcategory}
+              specs={part.specs}
+              className="h-full w-full"
+            />
           </div>
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="mono rounded bg-[#F3F4F6] px-2 py-0.5 text-xs font-semibold text-[#111827]">
+              <span className="mono rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#111111]">
                 {part.partCode}
               </span>
-              <span className="text-xs font-medium text-[#6B7280]">
+              <span className="text-xs font-medium text-[#777777]">
                 {part.brand}
               </span>
               <span
-                className={`text-xs font-medium ${
-                  !inStock
-                    ? "text-[#DC2626]"
-                    : lowStock
-                    ? "text-[#D97706]"
-                    : "text-[#16A34A]"
+                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                  inStock
+                    ? "bg-[#DCFCE7] text-[#15803D]"
+                    : "bg-[#FEE2E2] text-[#B91C1C]"
                 }`}
               >
-                {!inStock
-                  ? "Out of stock"
-                  : lowStock
-                  ? `Low stock · ${part.stockQty}`
-                  : `In stock · ${part.stockQty}`}
+                {inStock ? `${part.stockQty} in stock` : "Out of stock"}
               </span>
             </div>
-            <h3 className="line-clamp-1 text-sm font-semibold text-[#111827]">
+            <h3 className="line-clamp-1 text-sm font-bold text-[#111111]">
               {part.name}
             </h3>
-            <p className="line-clamp-1 text-xs text-[#6B7280]">{part.specs}</p>
+            <p className="line-clamp-1 text-xs text-[#777777]">{part.specs}</p>
           </div>
         </div>
 
@@ -67,11 +76,11 @@ export function ProductCard({
           onClick={(e) => e.stopPropagation()}
         >
           <div className="text-left sm:text-right">
-            <p className="text-base font-bold text-[#111827]">
+            <p className="text-lg font-extrabold text-[#111111]">
               ₹{part.priceInr.toLocaleString("en-IN")}
             </p>
-            <p className="text-xs text-[#6B7280]">
-              {part.zone} · {part.etaMinutes} min
+            <p className="text-xs text-[#777777]">
+              {part.supplierName} · {part.etaMinutes} min
             </p>
           </div>
           <Button
@@ -81,7 +90,7 @@ export function ProductCard({
             disabled={!inStock}
             onClick={() => onDispatch(part)}
           >
-            Dispatch
+            Request Part
           </Button>
         </div>
       </div>
@@ -90,78 +99,93 @@ export function ProductCard({
 
   return (
     <div
+      role="button"
+      tabIndex={0}
       onClick={() => onOpenDetail(part)}
-      className="flex cursor-pointer flex-col justify-between rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpenDetail(part);
+        }
+      }}
+      className="group relative flex h-full cursor-pointer flex-col justify-between rounded-2xl bg-[#F1F3F2] p-5 transition-all duration-200 hover:-translate-y-1 hover:bg-[#E7EAE8] hover:shadow-xl"
     >
       <div>
-        {/* Top: Category Icon + Stock text */}
         <div className="flex items-center justify-between gap-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#F3F4F6] text-[#6B7280]">
-            <CategoryIcon category={part.category} className="h-5 w-5" />
-          </div>
-
           <span
-            className={`text-xs font-medium ${
-              !inStock
-                ? "text-[#DC2626]"
-                : lowStock
-                ? "text-[#D97706]"
-                : "text-[#16A34A]"
+            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+              inStock
+                ? "bg-[#DCFCE7] text-[#15803D]"
+                : "bg-[#FEE2E2] text-[#B91C1C]"
             }`}
           >
-            {!inStock
-              ? "Out of stock"
-              : lowStock
-              ? `Low stock · ${part.stockQty}`
-              : `In stock · ${part.stockQty}`}
+            {inStock ? `${part.stockQty} units` : "Out of stock"}
+          </span>
+
+          <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#111111]">
+            <Clock className="h-3 w-3" />
+            {part.etaMinutes} min
           </span>
         </div>
 
-        {/* Part Number Mono Pill */}
-        <div className="mt-3">
-          <span className="mono inline-block rounded bg-[#F3F4F6] px-2 py-0.5 text-xs font-semibold text-[#111827]">
+        <div className="my-3.5 h-36 overflow-hidden rounded-xl bg-white">
+          <ProductImage
+            partCode={part.partCode}
+            name={part.name}
+            category={part.category}
+            subcategory={part.subcategory}
+            specs={part.specs}
+            className="h-full w-full transition-transform duration-300 group-hover:scale-105"
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <span className="mono rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#111111]">
             {part.partCode}
           </span>
+          <span className="truncate text-xs font-semibold uppercase text-[#777777]">
+            {part.brand}
+          </span>
         </div>
 
-        {/* Name (2 lines max) + Brand + 1 line Specs */}
-        <h3 className="mt-2 line-clamp-2 text-sm font-semibold text-[#111827]">
+        <h3 className="mt-2.5 line-clamp-2 min-h-[2.5rem] text-sm font-bold leading-snug text-[#111111]">
           {part.name}
         </h3>
-        <p className="mt-0.5 text-xs font-medium text-[#6B7280]">
-          {part.brand}
-        </p>
-        <p className="mt-1.5 line-clamp-1 text-xs text-[#6B7280]">
+        <p className="mt-1 line-clamp-2 min-h-[2rem] text-xs leading-relaxed text-[#777777]">
           {part.specs}
         </p>
       </div>
 
-      {/* Bottom Row: Price, Supplier + Zone, ETA, Dispatch Button */}
-      <div
-        className="mt-4 flex items-end justify-between gap-2 border-t border-[#E5E7EB] pt-3"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="min-w-0">
-          <p className="text-base font-bold text-[#111827]">
-            ₹{part.priceInr.toLocaleString("en-IN")}
-          </p>
-          <p className="truncate text-xs text-[#6B7280]">
-            {part.supplierName} • {part.zone}
-          </p>
-          <p className="text-xs font-medium text-[#16A34A]">
-            {part.etaMinutes} min ETA
-          </p>
+      <div className="mt-4 space-y-3 border-t border-black/[0.06] pt-3">
+        <div className="flex items-center justify-between text-xs text-[#777777]">
+          <span className="flex min-w-0 items-center gap-1 truncate">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#15803D]" />
+            <span className="truncate">{part.supplierName}</span>
+          </span>
+          <span className="flex shrink-0 items-center gap-1">
+            <MapPin className="h-3 w-3" />
+            {part.zone}
+          </span>
         </div>
 
-        <Button
-          type="button"
-          variant="primary"
-          size="sm"
-          disabled={!inStock}
-          onClick={() => onDispatch(part)}
+        <div
+          className="flex items-center justify-between gap-2"
+          onClick={(e) => e.stopPropagation()}
         >
-          Dispatch
-        </Button>
+          <span className="text-xl font-extrabold tracking-tight text-[#111111]">
+            ₹{part.priceInr.toLocaleString("en-IN")}
+          </span>
+
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            disabled={!inStock}
+            onClick={() => onDispatch(part)}
+          >
+            Request Part
+          </Button>
+        </div>
       </div>
     </div>
   );

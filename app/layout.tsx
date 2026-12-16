@@ -14,9 +14,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "LineUp • Nagpur MIDC Industrial Spare Parts Marketplace",
+  title: "LineUp • Industrial Spare Parts Marketplace",
   description:
-    "Find and dispatch industrial spare parts across Hingna MIDC, Butibori MIDC, MIHAN SEZ, and Central Ave in minutes.",
+    "Discover and dispatch verified industrial spare parts across Nagpur's industrial network in minutes.",
 };
 
 export default function RootLayout({
@@ -27,7 +27,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${inter.variable} ${jetbrainsMono.variable} min-h-screen bg-[#F6F7F9] font-sans text-[#111827] antialiased`}
+        className={`${inter.variable} ${jetbrainsMono.variable} min-h-screen overflow-x-hidden bg-white font-sans text-[#111111] antialiased selection:bg-[#C7F34A] selection:text-[#111111]`}
       >
         <ToastProvider>{children}</ToastProvider>
       </body>

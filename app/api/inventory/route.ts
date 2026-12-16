@@ -9,6 +9,7 @@ import {
 } from "@/models/Inventory";
 import { expandSearchTerms, normalizeToken } from "@/lib/search";
 import { getZoneLogistics } from "@/lib/zones";
+import { requireAuthenticatedUser } from "@/lib/supabase/requireAuth";
 
 export async function GET(request: NextRequest) {
   try {
@@ -138,6 +139,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const { errorResponse } = await requireAuthenticatedUser();
+    if (errorResponse) return errorResponse;
+
     await connectToDatabase();
     const body = await request.json();
     const { items, supplierName, zone } = body as {
@@ -200,6 +204,9 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
+    const { errorResponse } = await requireAuthenticatedUser();
+    if (errorResponse) return errorResponse;
+
     await connectToDatabase();
     const body = await request.json();
     const { partId, qty = 1, buyer } = body as {

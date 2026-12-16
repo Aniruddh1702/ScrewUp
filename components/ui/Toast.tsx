@@ -49,12 +49,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="fixed bottom-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2"
+        className="fixed bottom-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0"
       >
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className="flex items-start gap-2.5 rounded-xl border border-[#E5E7EB] bg-white px-4 py-3 shadow-md"
+            className="flex items-start gap-2.5 rounded-2xl border border-[#E5E7EB] bg-white px-4 py-3 shadow-xl"
           >
             {toast.type === "ok" && (
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#16A34A]" />
@@ -63,13 +63,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
             )}
             {toast.type === "info" && (
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#F97316]" />
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
             )}
-            <p className="flex-1 text-sm text-[#111827]">{toast.message}</p>
+            <p className="flex-1 text-sm text-[#111111]">{toast.message}</p>
             <button
               type="button"
               onClick={() => removeToast(toast.id)}
-              className="text-[#6B7280] hover:text-[#111827]"
+              className="text-[#777777] transition hover:text-[#111111]"
               aria-label="Dismiss notification"
             >
               <X className="h-4 w-4" />

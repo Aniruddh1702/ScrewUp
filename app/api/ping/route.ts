@@ -2,9 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import { SosPing, SparePart } from "@/models/Inventory";
 import { getZoneLogistics } from "@/lib/zones";
+import { requireAuthenticatedUser } from "@/lib/supabase/requireAuth";
 
 export async function POST(request: NextRequest) {
   try {
+    const { errorResponse } = await requireAuthenticatedUser();
+    if (errorResponse) return errorResponse;
+
     await connectToDatabase();
     const body = await request.json();
     const { query, buyerFactory } = body as {
@@ -37,6 +41,9 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
+    const { errorResponse } = await requireAuthenticatedUser();
+    if (errorResponse) return errorResponse;
+
     await connectToDatabase();
     const body = await request.json();
     const {
