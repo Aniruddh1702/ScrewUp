@@ -31,13 +31,13 @@ export function Modal({
 
   const containerClass =
     mode === "drawer-right"
-      ? "fixed inset-y-0 right-0 w-full max-w-md bg-white border-l border-[#E5E7EB] shadow-xl flex flex-col"
-      : "relative w-full max-w-lg max-h-[90vh] bg-white border border-[#E5E7EB] rounded-xl shadow-xl flex flex-col";
+      ? "fixed inset-y-0 right-0 flex w-full max-w-md flex-col border-l border-[#E5E7EB] bg-white shadow-2xl"
+      : "relative flex max-h-[90vh] w-full max-w-lg flex-col rounded-2xl border border-[#E5E7EB] bg-white shadow-2xl";
 
   const wrapperClass =
     mode === "modal"
-      ? "fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-      : "fixed inset-0 z-50 bg-black/40";
+      ? "fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-4"
+      : "fixed inset-0 z-50 bg-black/45 backdrop-blur-sm";
 
   return (
     <div
@@ -51,11 +51,11 @@ export function Modal({
     >
       <div className={containerClass}>
         <div className="flex items-center justify-between border-b border-[#E5E7EB] px-5 py-4">
-          <h2 className="text-base font-semibold text-[#111827]">{title}</h2>
+          <h2 className="text-base font-semibold text-[#111111]">{title}</h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827]"
+            className="rounded-full p-1.5 text-[#777777] transition hover:bg-[#F1F3F2] hover:text-[#111111]"
             aria-label="Close"
           >
             <X className="h-5 w-5" />

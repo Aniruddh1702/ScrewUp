@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { CheckCircle2, Copy, Share2 } from "lucide-react";
+import { ProductImage } from "@/components/ProductImage";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
@@ -75,22 +76,37 @@ export function DispatchModal({
     >
       {part && !confirmed && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-[#E5E7EB] bg-[#F6F7F9] p-4">
-            <span className="mono rounded bg-white px-2 py-0.5 text-xs font-semibold text-[#111827] border border-[#E5E7EB]">
-              {part.partCode}
-            </span>
-            <h3 className="mt-2 text-sm font-semibold text-[#111827]">
-              {part.name}
-            </h3>
-            <p className="mt-1 text-xs text-[#6B7280]">
-              {part.supplierName} • {part.zone} • {part.etaMinutes} min ETA
-            </p>
+          <div className="flex items-center gap-4 rounded-2xl bg-[#F1F3F2] p-4">
+            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-white">
+              <ProductImage
+                partCode={part.partCode}
+                name={part.name}
+                category={part.category}
+                subcategory={part.subcategory}
+                specs={part.specs}
+                className="h-full w-full"
+              />
+            </div>
+            <div className="min-w-0">
+              <span className="mono rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-[#111111]">
+                {part.partCode}
+              </span>
+              <h3 className="mt-1.5 truncate text-sm font-bold text-[#111111]">
+                {part.name}
+              </h3>
+              <p className="mt-0.5 truncate text-xs text-[#777777]">
+                {part.supplierName} · {part.zone} ·{" "}
+                <span className="font-semibold text-[#15803D]">
+                  {part.etaMinutes} min ETA
+                </span>
+              </p>
+            </div>
           </div>
 
           <div className="flex items-center justify-between">
             <label
               htmlFor="dispatch-qty"
-              className="text-sm font-medium text-[#111827]"
+              className="text-sm font-semibold text-[#111111]"
             >
               Quantity (max {part.stockQty})
             </label>
@@ -108,13 +124,13 @@ export function DispatchModal({
                   )
                 )
               }
-              className="w-24 rounded-lg border border-[#E5E7EB] px-3 py-1.5 text-center text-sm font-semibold text-[#111827]"
+              className="w-24 rounded-full border border-[#E5E7EB] bg-[#F1F3F2] px-3 py-1.5 text-center text-sm font-bold text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none"
             />
           </div>
 
           <div className="flex items-center justify-between border-t border-[#E5E7EB] pt-3">
-            <span className="text-sm text-[#6B7280]">Total Amount</span>
-            <span className="text-lg font-bold text-[#111827]">
+            <span className="text-sm text-[#777777]">Total Amount</span>
+            <span className="text-lg font-extrabold text-[#111111]">
               ₹{(part.priceInr * qty).toLocaleString("en-IN")}
             </span>
           </div>
@@ -137,13 +153,15 @@ export function DispatchModal({
 
       {confirmed && (
         <div className="space-y-4 text-center">
-          <CheckCircle2 className="mx-auto h-10 w-10 text-[#16A34A]" />
+          <CheckCircle2 className="mx-auto h-11 w-11 text-[#15803D]" />
           <div>
-            <p className="text-sm text-[#6B7280]">Gate Pass OTP</p>
-            <p className="mono mt-1 text-3xl font-bold tracking-wider text-[#111827]">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#777777]">
+              Gate Pass OTP
+            </p>
+            <p className="mono mt-1 text-3xl font-black tracking-wider text-[#111111]">
               {confirmed.otp}
             </p>
-            <p className="mt-2 text-sm text-[#16A34A] font-medium">
+            <p className="mt-2 text-sm font-semibold text-[#15803D]">
               Arriving in {confirmed.etaMinutes} min from{" "}
               {confirmed.supplierName}
             </p>
@@ -167,7 +185,7 @@ export function DispatchModal({
               )}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-lg bg-[#F97316] px-4 py-2 text-sm font-medium text-white hover:bg-[#EA580C]"
+              className="inline-flex h-9 items-center gap-2 rounded-full bg-[#111111] px-4 text-sm font-semibold text-white transition hover:bg-[#C7F34A] hover:text-[#111111]"
             >
               <Share2 className="h-4 w-4" />
               Share on WhatsApp

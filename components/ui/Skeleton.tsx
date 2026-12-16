@@ -11,16 +11,16 @@ export function Skeleton({ className = "h-4 w-full" }: { className?: string }) {
 
 export function CardSkeleton() {
   return (
-    <div className="rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm space-y-3">
-      <div className="flex items-center justify-between">
-        <Skeleton className="h-9 w-9 rounded-lg" />
-        <Skeleton className="h-5 w-24 rounded-full" />
+    <div className="flex flex-col justify-between rounded-2xl bg-[#F1F3F2] p-5">
+      <div className="space-y-3">
+        <Skeleton className="h-36 w-full rounded-xl" />
+        <Skeleton className="h-4 w-24 rounded-full" />
+        <Skeleton className="h-4 w-4/5" />
+        <Skeleton className="h-3 w-full" />
       </div>
-      <Skeleton className="h-4 w-3/4" />
-      <Skeleton className="h-3 w-full" />
-      <div className="flex items-center justify-between pt-3 border-t border-[#E5E7EB]">
-        <Skeleton className="h-5 w-20" />
-        <Skeleton className="h-8 w-24 rounded-lg" />
+      <div className="mt-4 flex items-center justify-between pt-3">
+        <Skeleton className="h-6 w-20" />
+        <Skeleton className="h-8 w-28 rounded-full" />
       </div>
     </div>
   );

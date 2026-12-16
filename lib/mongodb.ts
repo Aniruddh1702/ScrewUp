@@ -45,7 +45,9 @@ async function getEffectiveMongoUri(): Promise<string> {
   }
 
   const { MongoMemoryServer } = await import("mongodb-memory-server");
-  const mongod = await MongoMemoryServer.create();
+  const mongod = await MongoMemoryServer.create({
+    binary: { version: "8.0.4" },
+  });
   cached.memoryServerStarted = true;
   return mongod.getUri();
 }
