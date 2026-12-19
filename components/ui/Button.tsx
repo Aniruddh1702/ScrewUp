@@ -7,13 +7,13 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<NonNullable<ButtonProps["variant"]>, string> = {
   primary:
-    "bg-[#111111] text-white font-semibold border border-[#111111] hover:bg-[#C7F34A] hover:text-[#111111] hover:border-[#C7F34A] active:scale-[0.98]",
+    "bg-[#C7F34A] text-[#111111] font-semibold border border-[#C7F34A] hover:bg-[#b5e432] active:scale-[0.98]",
   lime:
     "bg-[#C7F34A] text-[#111111] font-semibold border border-[#C7F34A] hover:bg-[#b5e432] active:scale-[0.98]",
   secondary:
-    "bg-white text-[#111111] font-medium border border-[#111111]/20 hover:border-[#111111] hover:bg-[#F1F3F2] active:scale-[0.98]",
+    "bg-[#181d27] text-[#f3f4f6] font-medium border border-white/15 hover:border-white/30 hover:bg-[#1f2633] active:scale-[0.98]",
   ghost:
-    "bg-transparent text-[#777777] font-medium border border-transparent hover:bg-[#F1F3F2] hover:text-[#111111] active:scale-[0.98]",
+    "bg-transparent text-[#9ca3af] font-medium border border-transparent hover:bg-white/10 hover:text-white active:scale-[0.98]",
   danger:
     "bg-[#DC2626] text-white font-medium border border-[#DC2626] hover:bg-[#B91C1C] active:scale-[0.98]",
 };

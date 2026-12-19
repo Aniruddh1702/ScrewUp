@@ -6,14 +6,15 @@
 }
 
 :root {
-  color-scheme: light;
-  --bg: #ffffff;
-  --surface: #f1f3f2;
+  color-scheme: dark;
+  --bg: #101318;
+  --surface: #161a21;
+  --surface-2: #1c212a;
   --surface-dark: #101318;
-  --text: #111111;
-  --text-muted: #777777;
+  --text: #f3f4f6;
+  --text-muted: #9ca3af;
   --accent: #c7f34a;
-  --border: #e5e7eb;
+  --border: rgba(255, 255, 255, 0.1);
 }
 
 html {
@@ -21,12 +22,51 @@ html {
 }
 
 body {
-  background-color: #ffffff;
-  color: #111111;
+  background-color: #101318;
+  color: #f3f4f6;
 }
 
 .mono {
   font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Unified solid dark backdrop that stays stationary while content scrolls */
+.fixed-dark-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: #101318;
+}
+
+/* Ensure any legacy light utility classes inside dark-shell render cleanly in dark mode */
+.dark-shell .bg-white {
+  background-color: #12161e;
+}
+.dark-shell .bg-\[\#F1F3F2\],
+.dark-shell .bg-\[\#F8F9FA\] {
+  background-color: #161b24;
+}
+.dark-shell .text-\[\#111111\] {
+  color: #f3f4f6;
+}
+.dark-shell .text-\[\#777777\],
+.dark-shell .text-\[\#555555\] {
+  color: #9ca3af;
+}
+.dark-shell .border-\[\#E5E7EB\],
+.dark-shell .border-\[\#F1F3F2\] {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+/* Keep lime accent buttons/badges dark-text readable */
+.dark-shell .bg-\[\#C7F34A\],
+.dark-shell .bg-\[\#C7F34A\] .text-\[\#111111\],
+.dark-shell .text-\[\#111111\].bg-\[\#C7F34A\],
+.dark-shell button.bg-\[\#C7F34A\],
+.dark-shell a.bg-\[\#C7F34A\],
+.dark-shell span.bg-\[\#C7F34A\] {
+  background-color: #c7f34a;
+  color: #111111;
 }
 
 @keyframes marqueeLeft {
@@ -64,14 +104,29 @@ body {
   }
 }
 
+@keyframes gear-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-gear-spin {
+  animation: gear-spin 40s linear infinite;
+  transform-origin: center center;
+  will-change: transform;
+}
+
 .skeleton-shimmer {
-  background: linear-gradient(90deg, #e5e7eb 25%, #f1f3f2 50%, #e5e7eb 75%);
+  background: linear-gradient(90deg, #161b24 25%, #1e2430 50%, #161b24 75%);
   background-size: 200% 100%;
   animation: shimmer 1.4s infinite linear;
 }
 
 *:focus-visible {
-  outline: 2px solid #111111;
+  outline: 2px solid #c7f34a;
   outline-offset: 2px;
 }
 
@@ -81,7 +136,8 @@ body {
   }
   .skeleton-shimmer,
   .animate-marquee-left,
-  .animate-marquee-right {
+  .animate-marquee-right,
+  .animate-gear-spin {
     animation: none !important;
   }
 }

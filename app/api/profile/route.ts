@@ -1,138 +1,197 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
-import type { BusinessRole } from "@/lib/supabase/config";
+import { connectToDatabase } from "@/lib/mongodb";
+import { User, type UserRole } from "@/models/User";
+import { requireAuthenticatedUser } from "@/lib/supabase/requireAuth";
+import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth";
 
-const ALLOWED_ROLES: BusinessRole[] = ["buyer", "supplier", "both"];
+const ALLOWED_ROLES: UserRole[] = ["buyer", "supplier", "both"];
 
 export async function GET() {
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) {
-    return NextResponse.json(
-      { error: "Supabase Auth is not configured" },
-      { status: 503 }
-    );
-  }
+  try {
+    const { user: actor, errorResponse } = await requireAuthenticatedUser();
+    if (errorResponse || !actor) return errorResponse!;
 
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+    await connectToDatabase();
+    const dbUser = await User.findById(actor.id).select("-passwordHash").lean();
 
-  if (authError || !user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+    if (!dbUser) {
+      return NextResponse.json({
+        user: actor,
+        profile: {
+          id: actor.id,
+          email: actor.email,
+          full_name: actor.name,
+          business_name: actor.companyName,
+          industrial_location: actor.zone,
+          business_role: actor.role,
+          gstin: "",
+          spendLimitInr: 50000,
+          teamMembers: [],
+          onboarding_completed: true,
+        },
+      });
+    }
 
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (profileError) {
+    return NextResponse.json({
+      user: {
+        id: String(dbUser._id),
+        email: dbUser.email,
+      },
+      profile: {
+        id: String(dbUser._id),
+        email: dbUser.email,
+        full_name: dbUser.name,
+        business_name: dbUser.companyName,
+        industrial_location: dbUser.zone,
+        business_role: dbUser.role,
+        gstin: dbUser.gstin || "",
+        spendLimitInr: dbUser.spendLimitInr ?? 50000,
+        teamMembers: dbUser.teamMembers || [],
+        onboarding_completed: true,
+      },
+    });
+  } catch (error) {
+    console.error("GET /api/profile error:", error);
     return NextResponse.json(
       { error: "Failed to load profile" },
       { status: 500 }
     );
   }
-
-  return NextResponse.json({
-    user: {
-      id: user.id,
-      email: user.email,
-      email_verified: Boolean(user.email_confirmed_at),
-    },
-    profile,
-  });
 }
 
 export async function PUT(request: NextRequest) {
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) {
-    return NextResponse.json(
-      { error: "Supabase Auth is not configured" },
-      { status: 503 }
+  try {
+    const { user: actor, errorResponse } = await requireAuthenticatedUser();
+    if (errorResponse || !actor) return errorResponse!;
+
+    await connectToDatabase();
+    const body = await request.json();
+
+    const fullName = String(body.full_name ?? body.name ?? "").trim();
+    const businessName = String(
+      body.business_name ?? body.companyName ?? ""
+    ).trim();
+    const industrialLocation = String(
+      body.industrial_location ?? body.zone ?? ""
+    ).trim();
+    const businessRole = String(
+      body.business_role ?? body.role ?? "buyer"
+    ).trim() as UserRole;
+    const gstin = String(body.gstin ?? "").trim().toUpperCase();
+    const spendLimitInr = Math.max(
+      0,
+      Number(body.spendLimitInr ?? 50000) || 0
     );
-  }
+    const teamMembers = Array.isArray(body.teamMembers)
+      ? body.teamMembers
+          .filter(
+            (m: { name?: string; email?: string }) =>
+              m?.name?.trim() && m?.email?.trim()
+          )
+          .map((m: { name: string; email: string; role?: string }) => ({
+            name: String(m.name).trim(),
+            email: String(m.email).trim().toLowerCase(),
+            role:
+              m.role === "approver" || m.role === "supplier"
+                ? m.role
+                : "buyer",
+          }))
+      : undefined;
 
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+    if (!fullName || fullName.length < 2) {
+      return NextResponse.json(
+        { error: "Full name is required." },
+        { status: 400 }
+      );
+    }
+    if (!businessName || businessName.length < 2) {
+      return NextResponse.json(
+        { error: "Company name is required." },
+        { status: 400 }
+      );
+    }
+    if (!industrialLocation) {
+      return NextResponse.json(
+        { error: "MIDC zone is required." },
+        { status: 400 }
+      );
+    }
+    if (!ALLOWED_ROLES.includes(businessRole)) {
+      return NextResponse.json(
+        { error: "Select a valid business role." },
+        { status: 400 }
+      );
+    }
+    if (
+      gstin &&
+      !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(gstin)
+    ) {
+      return NextResponse.json(
+        { error: "Invalid GSTIN format (15-character Indian GSTIN expected)." },
+        { status: 400 }
+      );
+    }
 
-  if (authError || !user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+    const updateDoc: Record<string, unknown> = {
+      name: fullName,
+      companyName: businessName,
+      zone: industrialLocation,
+      role: businessRole,
+      gstin,
+      spendLimitInr,
+    };
+    if (teamMembers !== undefined) {
+      updateDoc.teamMembers = teamMembers;
+    }
 
-  const body = await request.json();
+    const updated = await User.findByIdAndUpdate(actor.id, updateDoc, {
+      new: true,
+    })
+      .select("-passwordHash")
+      .lean();
 
-  const fullName = String(body.full_name ?? "").trim();
-  const businessName = String(body.business_name ?? "").trim();
-  const phone = String(body.phone ?? "").trim();
-  const industrialLocation = String(body.industrial_location ?? "").trim();
-  const businessRole = String(body.business_role ?? "").trim() as BusinessRole;
+    if (!updated) {
+      return NextResponse.json({ error: "User not found." }, { status: 404 });
+    }
 
-  if (!fullName || fullName.length < 2) {
-    return NextResponse.json(
-      { error: "Full name is required." },
-      { status: 400 }
-    );
-  }
-  if (!businessName || businessName.length < 2) {
-    return NextResponse.json(
-      { error: "Business / company name is required." },
-      { status: 400 }
-    );
-  }
-  if (!phone || phone.length < 7) {
-    return NextResponse.json(
-      { error: "Valid phone number is required." },
-      { status: 400 }
-    );
-  }
-  if (!industrialLocation) {
-    return NextResponse.json(
-      { error: "Industrial location is required." },
-      { status: 400 }
-    );
-  }
-  if (!ALLOWED_ROLES.includes(businessRole)) {
-    return NextResponse.json(
-      { error: "Select a valid business role." },
-      { status: 400 }
-    );
-  }
+    const token = signSessionToken({
+      userId: String(updated._id),
+      email: updated.email,
+      name: updated.name,
+      companyName: updated.companyName,
+      zone: updated.zone,
+      role: updated.role,
+    });
 
-  // Never trust client-submitted user ID or override verified Google email
-  const meta = user.user_metadata || {};
-  const verifiedEmail = user.email || null;
-
-  const { data: updated, error: updateError } = await supabase
-    .from("profiles")
-    .upsert(
-      {
-        id: user.id,
-        google_id: (meta.sub as string) || user.id,
-        email: verifiedEmail,
-        avatar_url: (meta.avatar_url as string) || (meta.picture as string) || null,
-        full_name: fullName,
-        business_name: businessName,
-        business_email: verifiedEmail,
-        phone,
-        industrial_location: industrialLocation,
-        business_role: businessRole,
+    const response = NextResponse.json({
+      profile: {
+        id: String(updated._id),
+        email: updated.email,
+        full_name: updated.name,
+        business_name: updated.companyName,
+        industrial_location: updated.zone,
+        business_role: updated.role,
+        gstin: updated.gstin || "",
+        spendLimitInr: updated.spendLimitInr ?? 50000,
+        teamMembers: updated.teamMembers || [],
         onboarding_completed: true,
       },
-      { onConflict: "id" }
-    )
-    .select("*")
-    .single();
+    });
 
-  if (updateError) {
+    response.cookies.set(SESSION_COOKIE_NAME, token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7,
+    });
+
+    return response;
+  } catch (error) {
+    console.error("PUT /api/profile error:", error);
     return NextResponse.json(
       { error: "Failed to save business profile" },
       { status: 500 }
     );
   }
-
-  return NextResponse.json({ profile: updated });
 }

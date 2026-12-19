@@ -120,11 +120,11 @@ export function BuyView({
 
   const activeFilterChips = useMemo(() => {
     const chips: Array<{ key: string; label: string; onClear: () => void }> = [];
-    if (selectedCategory !== "All Parts" && !hideCategorySidebar) {
+    if (query.trim()) {
       chips.push({
-        key: "cat",
-        label: selectedCategory,
-        onClear: () => onSelectCategory("All Parts"),
+        key: "q",
+        label: `"${query.trim()}"`,
+        onClear: () => onQueryChange?.(""),
       });
     }
     if (selectedSubcategory !== "All") {
@@ -252,7 +252,7 @@ export function BuyView({
             </Link>
             <ChevronRight className="h-3.5 w-3.5" />
             <Link href="/marketplace" className="hover:text-[#111111]">
-              Marketplace
+              Parts
             </Link>
             {selectedCategory !== "All Parts" && (
               <>
@@ -287,7 +287,7 @@ export function BuyView({
               type="text"
               value={query}
               onChange={(e) => onQueryChange(e.target.value)}
-              placeholder="Filter by part number, brand, spec..."
+              placeholder="Search part number, brand or spec"
               className="h-10 w-full rounded-full border border-[#E5E7EB] bg-[#F1F3F2] pl-10 pr-9 text-sm text-[#111111] placeholder:text-[#777777] focus:border-[#111111] focus:bg-white focus:outline-none"
             />
             {query && (
@@ -339,7 +339,7 @@ export function BuyView({
       {/* Main Two-Column Catalogue Layout: Left Categories Sidebar + Right Product Grid */}
       <div className="flex flex-col gap-6 lg:flex-row">
         {!hideCategorySidebar && (
-          <aside className="hidden w-[250px] shrink-0 lg:block">
+          <aside className="hidden w-[240px] shrink-0 lg:block">
             <div className="sticky top-28 rounded-2xl bg-[#F1F3F2] p-3">
               <p className="mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-[#777777]">
                 Categories
@@ -513,6 +513,20 @@ export function BuyView({
                         <X className="h-3 w-3 text-[#777777]" />
                       </button>
                     ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onQueryChange?.("");
+                        onSelectSubcategory("All");
+                        onSelectZone("All zones");
+                        onSelectBrand("All brands");
+                        onToggleInStock(false);
+                        setPriceRange("all");
+                      }}
+                      className="ml-1 text-[11px] font-semibold text-[#C7F34A] hover:underline"
+                    >
+                      Clear filters
+                    </button>
                   </div>
                 )}
               </div>
@@ -532,13 +546,27 @@ export function BuyView({
           ) : filteredParts.length === 0 ? (
             <div className="rounded-2xl border border-[#E5E7EB] bg-[#F1F3F2] p-10 text-center">
               <p className="text-base font-bold text-[#111111]">
-                No matching parts found
+                No parts match
               </p>
               <p className="mt-1 text-sm text-[#777777]">
-                Try clearing active filters, asking AI for compatible
-                substitutes, or broadcasting a request to Nagpur MIDC suppliers.
+                Try clearing filters or broadcast a request to Nagpur MIDC suppliers.
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    onQueryChange?.("");
+                    onSelectCategory("All Parts");
+                    onSelectSubcategory("All");
+                    onSelectZone("All zones");
+                    onSelectBrand("All brands");
+                    onToggleInStock(false);
+                    setPriceRange("all");
+                  }}
+                >
+                  Clear filters
+                </Button>
                 {query.trim() && (
                   <Button
                     type="button"

@@ -66,10 +66,6 @@ export function HeroGear3D({ className = "" }: HeroGear3DProps) {
       return;
     }
 
-    const prefersReducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.3;
@@ -81,7 +77,7 @@ export function HeroGear3D({ className = "" }: HeroGear3DProps) {
     scene.environment = envMap;
 
     const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
-    camera.position.set(0, 0.05, 8.6);
+    camera.position.set(0, 0, 9.6);
 
     const disposables: Array<{ dispose: () => void }> = [];
 
@@ -245,41 +241,17 @@ export function HeroGear3D({ className = "" }: HeroGear3DProps) {
     resizeObserver.observe(container);
 
     let isVisible = true;
-    const intersectionObserver = new IntersectionObserver(
-      ([entry]) => {
-        isVisible = entry?.isIntersecting ?? true;
-      },
-      { threshold: 0.05 }
-    );
-    intersectionObserver.observe(container);
-
-    let pointerX = 0;
-    let pointerY = 0;
-    const handlePointerMove = (e: PointerEvent) => {
-      if (prefersReducedMotion) return;
-      const nx = (e.clientX / (window.innerWidth || 1) - 0.5) * 2;
-      const ny = (e.clientY / (window.innerHeight || 1) - 0.5) * 2;
-      pointerX = nx * 0.12;
-      pointerY = ny * 0.08;
+    const handleVisibility = () => {
+      isVisible = !document.hidden;
     };
-    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    document.addEventListener("visibilitychange", handleVisibility);
 
     let rafId = 0;
-    const clock = new THREE.Clock();
 
     const renderFrame = () => {
-      const dt = Math.min(clock.getDelta(), 0.05);
-
-      if (!prefersReducedMotion && isVisible) {
-        // Smooth continuous rotation around central axis
-        gearGroup.rotation.z = (gearGroup.rotation.z + dt * 0.28) % (Math.PI * 2);
-        gearGroup.rotation.y += (-0.32 + pointerX - gearGroup.rotation.y) * Math.min(1, dt * 4);
-        gearGroup.rotation.x += (-0.26 + pointerY - gearGroup.rotation.x) * Math.min(1, dt * 4);
-      }
-
+      gearGroup.rotation.set(0, 0, 0);
       renderer.render(scene, camera);
-
-      if (!prefersReducedMotion) {
+      if (isVisible) {
         rafId = requestAnimationFrame(renderFrame);
       }
     };
@@ -288,9 +260,8 @@ export function HeroGear3D({ className = "" }: HeroGear3DProps) {
 
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
-      window.removeEventListener("pointermove", handlePointerMove);
       resizeObserver.disconnect();
-      intersectionObserver.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibility);
       disposables.forEach((d) => d.dispose());
       envMap.dispose();
       renderer.dispose();

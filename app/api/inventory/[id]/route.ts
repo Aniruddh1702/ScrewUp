@@ -6,7 +6,10 @@ import {
   Supplier,
   ensureSeededDatabase,
 } from "@/models/Inventory";
-import { requireAuthenticatedUser } from "@/lib/supabase/requireAuth";
+import {
+  requireAuthenticatedUser,
+  requireRole,
+} from "@/lib/supabase/requireAuth";
 
 export async function GET(
   _request: NextRequest,
@@ -69,8 +72,10 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { errorResponse } = await requireAuthenticatedUser();
-    if (errorResponse) return errorResponse;
+    const { user, errorResponse } = await requireAuthenticatedUser();
+    if (errorResponse || !user) return errorResponse!;
+    const roleErr = requireRole(user, ["supplier", "both"]);
+    if (roleErr) return roleErr;
 
     await connectToDatabase();
     const { id } = await context.params;
@@ -79,6 +84,22 @@ export async function PATCH(
       return NextResponse.json(
         { error: "Invalid product ID" },
         { status: 404 }
+      );
+    }
+
+    const existing = await SparePart.findById(id).lean();
+    if (!existing) {
+      return NextResponse.json(
+        { error: "Spare part not found" },
+        { status: 404 }
+      );
+    }
+    if (
+      existing.supplierName.toLowerCase() !== user.companyName.toLowerCase()
+    ) {
+      return NextResponse.json(
+        { error: "Forbidden: you can only edit your own company listings." },
+        { status: 403 }
       );
     }
 
@@ -152,8 +173,10 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { errorResponse } = await requireAuthenticatedUser();
-    if (errorResponse) return errorResponse;
+    const { user, errorResponse } = await requireAuthenticatedUser();
+    if (errorResponse || !user) return errorResponse!;
+    const roleErr = requireRole(user, ["supplier", "both"]);
+    if (roleErr) return roleErr;
 
     await connectToDatabase();
     const { id } = await context.params;
@@ -165,13 +188,23 @@ export async function DELETE(
       );
     }
 
-    const deleted = await SparePart.findByIdAndDelete(id).lean();
-    if (!deleted) {
+    const existing = await SparePart.findById(id).lean();
+    if (!existing) {
       return NextResponse.json(
         { error: "Spare part not found" },
         { status: 404 }
       );
     }
+    if (
+      existing.supplierName.toLowerCase() !== user.companyName.toLowerCase()
+    ) {
+      return NextResponse.json(
+        { error: "Forbidden: you can only delete your own company listings." },
+        { status: 403 }
+      );
+    }
+
+    await SparePart.findByIdAndDelete(id);
 
     return NextResponse.json({ deletedId: id });
   } catch (error) {

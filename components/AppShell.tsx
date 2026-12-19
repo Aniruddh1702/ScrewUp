@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { TopBar } from "@/components/TopBar";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useToast } from "@/components/ui/Toast";
-import type { UserProfile } from "@/lib/supabase/config";
+import { type UserProfile } from "@/lib/supabase/config";
 import type { IDispatch, ISosPing, ISparePart } from "@/models/Inventory";
 
 const RECENT_KEY = "lineup_recent_searches";
@@ -61,9 +61,34 @@ export function AppShell({
   const loadAuth = useCallback(async () => {
     const supabase = createSupabaseBrowserClient();
     if (!supabase) {
-      setIsAuthenticated(false);
-      setProfile(null);
-      setAuthLoading(false);
+      try {
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        const data = await res.json();
+        if (data?.user) {
+          setIsAuthenticated(true);
+          setProfile({
+            id: data.user.userId,
+            email: data.user.email,
+            full_name: data.user.name,
+            google_id: null,
+            avatar_url: null,
+            business_name: data.user.companyName,
+            business_email: data.user.email,
+            phone: null,
+            industrial_location: data.user.zone,
+            business_role: data.user.role,
+            onboarding_completed: true,
+          });
+        } else {
+          setIsAuthenticated(false);
+          setProfile(null);
+        }
+      } catch {
+        setIsAuthenticated(false);
+        setProfile(null);
+      } finally {
+        setAuthLoading(false);
+      }
       return;
     }
     try {
@@ -144,7 +169,11 @@ export function AppShell({
 
   const handleSignOut = useCallback(async () => {
     const supabase = createSupabaseBrowserClient();
-    if (supabase) await supabase.auth.signOut();
+    if (supabase) {
+      await supabase.auth.signOut();
+    } else {
+      await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    }
     setIsAuthenticated(false);
     setProfile(null);
     pushToast("Signed out.", "info");
@@ -181,25 +210,9 @@ export function AppShell({
   const unresolvedCount = pings.filter((p) => !p.resolved).length;
 
   return (
-    <div className="min-h-screen bg-white text-[#111111]">
+    <div className="dark-shell relative min-h-screen bg-transparent text-[#f3f4f6]">
       <TopBar
-        activeTab="buy"
-        onSelectTab={(tab) => {
-          if (tab === "buy") router.push("/");
-          else if (tab === "sell") router.push("/inventory");
-          else router.push("/requests");
-        }}
         unresolvedCount={unresolvedCount}
-        basketCount={dispatches.length}
-        pings={pings}
-        dispatches={dispatches}
-        searchInput={searchValue}
-        onSearchInputChange={handleSearchChange}
-        onSearchSubmit={handleSearchSubmit}
-        suggestions={suggestions}
-        recentSearches={recentSearches}
-        onImageSearch={onImageSearch || (() => {})}
-        imageSearching={imageSearching}
         isAuthenticated={isAuthenticated}
         authLoading={authLoading}
         profile={profile}

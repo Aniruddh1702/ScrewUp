@@ -8,8 +8,18 @@ import {
   ensureSeededDatabase,
 } from "@/models/Inventory";
 import { expandSearchTerms, normalizeToken } from "@/lib/search";
+import { slugToCategory } from "@/lib/categories";
 import { getZoneLogistics } from "@/lib/zones";
-import { requireAuthenticatedUser } from "@/lib/supabase/requireAuth";
+import {
+  requireAuthenticatedUser,
+  requireRole,
+} from "@/lib/supabase/requireAuth";
+import { User } from "@/models/User";
+import {
+  computeBulkUnitPrice,
+  computeGstBreakdown,
+  generatePoNumber,
+} from "@/lib/procurement";
 
 export async function GET(request: NextRequest) {
   try {
@@ -18,11 +28,14 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const q = searchParams.get("q")?.trim() || "";
-    const cat = searchParams.get("cat")?.trim() || "";
+    const rawCat = searchParams.get("cat")?.trim() || "";
+    const cat = rawCat && rawCat !== "All Parts" ? (slugToCategory(rawCat)?.name || rawCat) : rawCat;
     const sub = searchParams.get("sub")?.trim() || "";
     const zone = searchParams.get("zone")?.trim() || "";
     const brand = searchParams.get("brand")?.trim() || "";
-    const inStock = searchParams.get("inStock") === "true";
+    const supplier = searchParams.get("supplier")?.trim() || "";
+    const maxPrice = Number(searchParams.get("price")) || 0;
+    const inStock = searchParams.get("inStock") === "true" || searchParams.get("stock") === "1";
     const sort = searchParams.get("sort") || "eta";
     const limit = Math.min(100, Math.max(1, Number(searchParams.get("limit")) || 50));
     const offset = Math.max(0, Number(searchParams.get("offset")) || 0);
@@ -32,6 +45,8 @@ export async function GET(request: NextRequest) {
     if (sub && sub !== "All") queryFilter.subcategory = sub;
     if (zone && zone !== "All zones") queryFilter.zone = zone;
     if (brand && brand !== "All brands") queryFilter.brand = brand;
+    if (supplier) queryFilter.supplierName = supplier;
+    if (maxPrice > 0) queryFilter.priceInr = { $lte: maxPrice };
     if (inStock) queryFilter.stockQty = { $gt: 0 };
 
     const [rawParts, pings, suppliers, allBrands] = await Promise.all([
@@ -139,8 +154,10 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { errorResponse } = await requireAuthenticatedUser();
-    if (errorResponse) return errorResponse;
+    const { user, errorResponse } = await requireAuthenticatedUser();
+    if (errorResponse || !user) return errorResponse!;
+    const roleErr = requireRole(user, ["supplier", "both"]);
+    if (roleErr) return roleErr;
 
     await connectToDatabase();
     const body = await request.json();
@@ -156,6 +173,11 @@ export async function POST(request: NextRequest) {
         equivalents?: string[];
         stockQty: number;
         priceInr: number;
+        hsnCode?: string;
+        gstRate?: number;
+        moq?: number;
+        warranty?: string;
+        dimensions?: string;
       }>;
       supplierName?: string;
       zone?: string;
@@ -169,8 +191,8 @@ export async function POST(request: NextRequest) {
     }
 
     const resolvedSupplier =
-      supplierName?.trim() || "Nagpur MIDC Partner Depot";
-    const resolvedZone = zone?.trim() || "Hingna MIDC";
+      supplierName?.trim() || user?.companyName || "Nagpur MIDC Partner Depot";
+    const resolvedZone = zone?.trim() || user?.zone || "Hingna MIDC";
     const logistics = getZoneLogistics(resolvedZone);
 
     const docs = items.map((item) => ({
@@ -188,6 +210,11 @@ export async function POST(request: NextRequest) {
       etaMinutes: logistics.etaMinutes,
       stockQty: Math.max(1, Number(item.stockQty) || 1),
       priceInr: Math.max(10, Number(item.priceInr) || 100),
+      hsnCode: item.hsnCode?.trim() || "84839000",
+      gstRate: Number(item.gstRate ?? 18),
+      moq: Math.max(1, Number(item.moq) || 1),
+      warranty: item.warranty?.trim() || "6 months OEM",
+      dimensions: item.dimensions?.trim() || "",
       sourceType: "SUPPLIER_UPLOAD",
     }));
 
@@ -204,15 +231,23 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    const { errorResponse } = await requireAuthenticatedUser();
-    if (errorResponse) return errorResponse;
+    const { user, errorResponse } = await requireAuthenticatedUser();
+    if (errorResponse || !user) return errorResponse!;
 
     await connectToDatabase();
     const body = await request.json();
-    const { partId, qty = 1, buyer } = body as {
+    const {
+      partId,
+      qty = 1,
+      buyer,
+      costCenter = "Maintenance - Line 1",
+      paymentTerms = "Net 15",
+    } = body as {
       partId?: string;
       qty?: number;
       buyer?: string;
+      costCenter?: string;
+      paymentTerms?: "UPI" | "NEFT" | "Net 15" | "Net 30";
     };
 
     if (!partId) {
@@ -244,22 +279,63 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
+    const dbUser = await User.findById(user.id).select("spendLimitInr").lean();
+    const spendLimit = dbUser?.spendLimitInr ?? 50000;
+
+    const unitPrice = computeBulkUnitPrice(
+      updatedPart.priceInr,
+      orderQty,
+      updatedPart.bulkTiers
+    );
+    const gst = computeGstBreakdown(
+      unitPrice * orderQty,
+      updatedPart.gstRate ?? 18
+    );
+    const needsApproval = spendLimit > 0 && gst.grandTotal > spendLimit;
+    const poNumber = generatePoNumber();
     const otpDigits = Math.floor(1000 + Math.random() * 9000);
     const gatePassOtp = `OTP-${otpDigits}`;
+    const buyerLabel = buyer?.trim() || `${user.companyName} • ${user.zone}`;
+    const validTerms = ["UPI", "NEFT", "Net 15", "Net 30"].includes(paymentTerms)
+      ? paymentTerms
+      : "Net 15";
 
     const dispatch = await Dispatch.create({
+      poNumber,
       partId: String(updatedPart._id),
       partNumber: updatedPart.partCode,
       partName: updatedPart.name,
-      buyer: buyer?.trim() || "Apex Packaging • Hingna MIDC",
+      buyerUserId: user.id,
+      buyer: buyerLabel,
       supplier: updatedPart.supplierName,
       zone: updatedPart.zone,
       qty: orderQty,
-      unitPrice: updatedPart.priceInr,
-      totalPrice: updatedPart.priceInr * orderQty,
+      unitPrice,
+      totalPrice: gst.taxableAmount,
+      hsnCode: updatedPart.hsnCode || "84839000",
+      gstRate: gst.gstRate,
+      taxableAmount: gst.taxableAmount,
+      gstAmount: gst.gstAmount,
+      grandTotal: gst.grandTotal,
+      costCenter: costCenter.trim() || "Maintenance - Line 1",
+      paymentTerms: validTerms,
+      paymentStatus:
+        validTerms === "UPI" || validTerms === "NEFT" ? "paid" : "credit",
+      approvalStatus: needsApproval ? "pending_approval" : "approved",
+      approvedBy: needsApproval ? "" : "Auto-approved (within spend limit)",
       etaMinutes: updatedPart.etaMinutes,
       otp: gatePassOtp,
       status: "locked",
+      auditLog: [
+        {
+          action: needsApproval
+            ? "PO Created (Pending Approval)"
+            : "PO Created & Approved",
+          actor: `${user.name} (${user.companyName})`,
+          timestamp: new Date(),
+          note: `${poNumber} • ₹${gst.grandTotal.toLocaleString("en-IN")} incl. GST`,
+        },
+      ],
       createdAt: new Date(),
     });
 

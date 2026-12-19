@@ -4,6 +4,10 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { SparePart, ISparePart } from "@/models/Inventory";
 import { getZoneLogistics } from "@/lib/zones";
 import { CATEGORY_NAMES } from "@/lib/categories";
+import {
+  requireAuthenticatedUser,
+  requireRole,
+} from "@/lib/supabase/requireAuth";
 
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -425,7 +429,25 @@ Instructions:
     }
 
     if (body.mode === "parse_ledger") {
-      const { rawText, imageBase64, mimeType, supplierName, zone, save = true } = body;
+      const {
+        rawText,
+        imageBase64,
+        mimeType,
+        supplierName,
+        zone,
+        save = true,
+      } = body;
+
+      let actorCompany: string | undefined;
+      let actorZone: string | undefined;
+      if (save) {
+        const { user, errorResponse } = await requireAuthenticatedUser();
+        if (errorResponse || !user) return errorResponse!;
+        const roleErr = requireRole(user, ["supplier", "both"]);
+        if (roleErr) return roleErr;
+        actorCompany = user.companyName;
+        actorZone = user.zone;
+      }
 
       if (!rawText?.trim() && !imageBase64) {
         return NextResponse.json(
@@ -435,8 +457,8 @@ Instructions:
       }
 
       const resolvedSupplier =
-        supplierName?.trim() || "Nagpur MIDC Partner Depot";
-      const resolvedZone = zone?.trim() || "Hingna MIDC";
+        supplierName?.trim() || actorCompany || "Nagpur MIDC Partner Depot";
+      const resolvedZone = zone?.trim() || actorZone || "Hingna MIDC";
       const logistics = getZoneLogistics(resolvedZone);
 
       let extractedItems: Array<{

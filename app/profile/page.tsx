@@ -1,38 +1,35 @@
 "use client";
 
 import React, { Suspense, useEffect, useState } from "react";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import {
-  ArrowLeft,
-  Building2,
-  CheckCircle2,
-  Loader2,
-  LogOut,
-  ShieldCheck,
-  User,
-} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Building2, Plus, ShieldCheck, Trash2, Users } from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { NAGPUR_ZONES } from "@/lib/zones";
-import type { BusinessRole, UserProfile } from "@/lib/supabase/config";
+import type { ITeamMember, UserRole } from "@/models/User";
 
 function ProfileInner() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { pushToast } = useToast();
 
-  const initialTab = searchParams.get("tab") || "profile";
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
 
   const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
   const [businessName, setBusinessName] = useState("");
-  const [phone, setPhone] = useState("");
   const [industrialLocation, setIndustrialLocation] = useState("Hingna MIDC");
-  const [businessRole, setBusinessRole] = useState<BusinessRole>("both");
+  const [businessRole, setBusinessRole] = useState<UserRole>("buyer");
+  const [gstin, setGstin] = useState("");
+  const [spendLimitInr, setSpendLimitInr] = useState("50000");
+  const [teamMembers, setTeamMembers] = useState<ITeamMember[]>([]);
+  const [newMemberName, setNewMemberName] = useState("");
+  const [newMemberEmail, setNewMemberEmail] = useState("");
+  const [newMemberRole, setNewMemberRole] = useState<
+    "buyer" | "approver" | "supplier"
+  >("buyer");
 
   useEffect(() => {
     let active = true;
@@ -45,17 +42,19 @@ function ProfileInner() {
         }
         const data = await res.json();
         if (!active) return;
-        const p = data.profile as UserProfile | null;
-        setProfile(p);
+        const p = data.profile;
         if (p) {
           setFullName(p.full_name || "");
+          setEmail(p.email || "");
           setBusinessName(p.business_name || "");
-          setPhone(p.phone || "");
           setIndustrialLocation(p.industrial_location || "Hingna MIDC");
-          setBusinessRole(p.business_role || "both");
+          setBusinessRole((p.business_role as UserRole) || "buyer");
+          setGstin(p.gstin || "");
+          setSpendLimitInr(String(p.spendLimitInr ?? 50000));
+          setTeamMembers(Array.isArray(p.teamMembers) ? p.teamMembers : []);
         }
       } catch {
-        pushToast("Failed to load profile.", "error");
+        pushToast("Failed to load company profile.", "error");
       } finally {
         if (active) setLoading(false);
       }
@@ -75,202 +74,259 @@ function ProfileInner() {
         body: JSON.stringify({
           full_name: fullName,
           business_name: businessName,
-          phone,
           industrial_location: industrialLocation,
           business_role: businessRole,
+          gstin,
+          spendLimitInr: Number(spendLimitInr) || 0,
+          teamMembers,
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Update failed");
-      setProfile(data.profile);
-      pushToast("Profile updated successfully.", "ok");
+      if (!res.ok) throw new Error(data.error || "Could not save profile");
+      pushToast("Company profile & procurement settings saved!", "ok");
+      router.refresh();
     } catch (err) {
-      pushToast(err instanceof Error ? err.message : "Error", "error");
+      pushToast(
+        err instanceof Error ? err.message : "Save failed",
+        "error"
+      );
     } finally {
       setSaving(false);
     }
   };
 
-  const handleSignOut = async () => {
-    const supabase = createSupabaseBrowserClient();
-    if (supabase) {
-      await supabase.auth.signOut();
+  const addTeamMember = () => {
+    if (!newMemberName.trim() || !newMemberEmail.trim()) {
+      pushToast("Enter member name and email.", "error");
+      return;
     }
-    pushToast("Signed out.", "info");
-    router.replace("/");
-    router.refresh();
+    setTeamMembers((prev) => [
+      ...prev,
+      {
+        name: newMemberName.trim(),
+        email: newMemberEmail.trim().toLowerCase(),
+        role: newMemberRole,
+      },
+    ]);
+    setNewMemberName("");
+    setNewMemberEmail("");
   };
 
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0D1015] text-sm text-[#A8B0BA]">
-        <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#79B8D0]" />
-        Loading profile...
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-[#0D1015] px-4 py-8 sm:px-6">
-      <div className="mx-auto max-w-3xl space-y-6">
-        <div className="flex items-center justify-between">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#A8B0BA] transition hover:text-[#F1F3F5]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Marketplace
-          </Link>
+    <AppShell>
+      {() => (
+        <div className="space-y-6">
+          <PageHeader
+            breadcrumb={[
+              { label: "Home", href: "/" },
+              { label: "Company Profile" },
+            ]}
+            title="Company Profile & Procurement Controls"
+            description="Configure your GSTIN, PO spend approval limit, buyer/supplier role, and team members."
+          />
 
-          <Button type="button" variant="secondary" size="sm" onClick={handleSignOut}>
-            <LogOut className="h-3.5 w-3.5" />
-            Sign Out
-          </Button>
-        </div>
+          {loading ? (
+            <div className="rounded-2xl border border-white/10 bg-[#161a21] p-10 text-center text-sm text-[#9ca3af]">
+              Loading company profile...
+            </div>
+          ) : (
+            <form onSubmit={handleSave} className="grid gap-6 lg:grid-cols-2">
+              <div className="space-y-4 rounded-2xl border border-white/10 bg-[#161a21] p-6">
+                <h2 className="flex items-center gap-2 text-base font-bold text-white">
+                  <Building2 className="h-4 w-4 text-[#C7F34A]" />
+                  Organization & GST Details
+                </h2>
 
-        {/* Google Identity Card */}
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#303944] bg-[#1B2028] p-6">
-          <div className="flex items-center gap-4">
-            {profile?.avatar_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={profile.avatar_url}
-                alt={profile.full_name || "Google Profile"}
-                className="h-14 w-14 rounded-full border border-[#303944] object-cover"
-              />
-            ) : (
-              <div className="flex h-14 w-14 items-center justify-center rounded-full border border-[#303944] bg-[#222831] text-[#79B8D0]">
-                <User className="h-6 w-6" />
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#9ca3af]">
+                    Contact Name
+                  </label>
+                  <input
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-white/15 bg-[#101318] px-3 text-sm text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#9ca3af]">
+                    Email
+                  </label>
+                  <input
+                    disabled
+                    value={email}
+                    className="h-10 w-full rounded-xl border border-white/10 bg-[#101318]/60 px-3 text-sm text-[#9ca3af]"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#9ca3af]">
+                    Company / Factory Name
+                  </label>
+                  <input
+                    required
+                    value={businessName}
+                    onChange={(e) => setBusinessName(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-white/15 bg-[#101318] px-3 text-sm text-white"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#9ca3af]">
+                      MIDC Zone
+                    </label>
+                    <select
+                      value={industrialLocation}
+                      onChange={(e) => setIndustrialLocation(e.target.value)}
+                      className="h-10 w-full rounded-xl border border-white/15 bg-[#101318] px-3 text-sm text-white"
+                    >
+                      {NAGPUR_ZONES.map((z) => (
+                        <option key={z} value={z}>
+                          {z}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#9ca3af]">
+                      Account Role
+                    </label>
+                    <select
+                      value={businessRole}
+                      onChange={(e) =>
+                        setBusinessRole(e.target.value as UserRole)
+                      }
+                      className="h-10 w-full rounded-xl border border-white/15 bg-[#101318] px-3 text-sm text-white"
+                    >
+                      <option value="buyer">Buyer</option>
+                      <option value="supplier">Supplier</option>
+                      <option value="both">Both (Buyer & Supplier)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#9ca3af]">
+                      GSTIN (15-char, optional)
+                    </label>
+                    <input
+                      value={gstin}
+                      onChange={(e) => setGstin(e.target.value.toUpperCase())}
+                      placeholder="27AAACA1234A1Z5"
+                      maxLength={15}
+                      className="mono h-10 w-full rounded-xl border border-white/15 bg-[#101318] px-3 text-sm text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#9ca3af]">
+                      PO Auto-Approval Limit (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={spendLimitInr}
+                      onChange={(e) => setSpendLimitInr(e.target.value)}
+                      className="mono h-10 w-full rounded-xl border border-white/15 bg-[#101318] px-3 text-sm text-white"
+                    />
+                  </div>
+                </div>
               </div>
-            )}
-            <div>
-              <h1 className="text-lg font-bold text-[#F1F3F5]">
-                {profile?.full_name || "LineUp Member"}
-              </h1>
-              <p className="text-xs text-[#A8B0BA]">{profile?.email}</p>
-              <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#49C995]">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Verified Google Account •{" "}
-                {initialTab === "business"
-                  ? "Business Details"
-                  : initialTab === "settings"
-                  ? "Account Settings"
-                  : "My Profile"}
-              </span>
-            </div>
-          </div>
+
+              <div className="flex flex-col justify-between space-y-4 rounded-2xl border border-white/10 bg-[#161a21] p-6">
+                <div className="space-y-4">
+                  <h2 className="flex items-center gap-2 text-base font-bold text-white">
+                    <Users className="h-4 w-4 text-[#C7F34A]" />
+                    Procurement Team Members
+                  </h2>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <input
+                      value={newMemberName}
+                      onChange={(e) => setNewMemberName(e.target.value)}
+                      placeholder="Name"
+                      className="h-9 rounded-lg border border-white/15 bg-[#101318] px-3 text-xs text-white"
+                    />
+                    <input
+                      type="email"
+                      value={newMemberEmail}
+                      onChange={(e) => setNewMemberEmail(e.target.value)}
+                      placeholder="Email"
+                      className="h-9 rounded-lg border border-white/15 bg-[#101318] px-3 text-xs text-white"
+                    />
+                    <div className="flex gap-2">
+                      <select
+                        value={newMemberRole}
+                        onChange={(e) =>
+                          setNewMemberRole(
+                            e.target.value as "buyer" | "approver" | "supplier"
+                          )
+                        }
+                        className="h-9 flex-1 rounded-lg border border-white/15 bg-[#101318] px-2 text-xs text-white"
+                      >
+                        <option value="buyer">Buyer</option>
+                        <option value="approver">Approver</option>
+                        <option value="supplier">Supplier</option>
+                      </select>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={addTeamMember}
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  {teamMembers.length === 0 ? (
+                    <p className="rounded-xl border border-white/10 bg-[#101318] p-4 text-xs text-[#9ca3af]">
+                      No additional team members added yet.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {teamMembers.map((m, idx) => (
+                        <div
+                          key={`${m.email}-${idx}`}
+                          className="flex items-center justify-between rounded-xl border border-white/10 bg-[#101318] px-3 py-2 text-xs"
+                        >
+                          <div>
+                            <p className="font-semibold text-white">{m.name}</p>
+                            <p className="text-[#9ca3af]">
+                              {m.email} · {m.role}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTeamMembers((prev) =>
+                                prev.filter((_, i) => i !== idx)
+                              )
+                            }
+                            className="text-[#9ca3af] hover:text-red-400"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <Button type="submit" variant="primary" disabled={saving}>
+                  <ShieldCheck className="h-4 w-4" />
+                  {saving ? "Saving..." : "Save Company Settings"}
+                </Button>
+              </div>
+            </form>
+          )}
         </div>
-
-        {/* Editable Business Profile */}
-        <form
-          onSubmit={handleSave}
-          className="space-y-5 rounded-2xl border border-[#303944] bg-[#1B2028] p-6"
-        >
-          <div className="flex items-center gap-2 border-b border-[#303944] pb-3">
-            <Building2 className="h-4 w-4 text-[#79B8D0]" />
-            <h2 className="text-sm font-semibold text-[#F1F3F5]">
-              Business & Marketplace Settings
-            </h2>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-[#A8B0BA]">
-                Full Name
-              </label>
-              <input
-                type="text"
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className="w-full rounded-xl border border-[#303944] bg-[#121820] px-3 py-2 text-sm text-[#F1F3F5] focus:border-[#79B8D0] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-[#A8B0BA]">
-                Business / Company Name
-              </label>
-              <input
-                type="text"
-                required
-                value={businessName}
-                onChange={(e) => setBusinessName(e.target.value)}
-                className="w-full rounded-xl border border-[#303944] bg-[#121820] px-3 py-2 text-sm text-[#F1F3F5] focus:border-[#79B8D0] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-[#A8B0BA]">
-                Phone Number
-              </label>
-              <input
-                type="tel"
-                required
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="w-full rounded-xl border border-[#303944] bg-[#121820] px-3 py-2 text-sm text-[#F1F3F5] focus:border-[#79B8D0] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-[#A8B0BA]">
-                Industrial Location
-              </label>
-              <select
-                value={industrialLocation}
-                onChange={(e) => setIndustrialLocation(e.target.value)}
-                className="w-full rounded-xl border border-[#303944] bg-[#121820] px-3 py-2 text-sm text-[#F1F3F5] focus:border-[#79B8D0] focus:outline-none"
-              >
-                {NAGPUR_ZONES.map((z) => (
-                  <option key={z} value={z}>
-                    {z}
-                  </option>
-                ))}
-                <option value="Other Industrial Area">
-                  Other Industrial Area
-                </option>
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label className="mb-2 block text-xs font-medium text-[#A8B0BA]">
-              Business Role
-            </label>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              {(
-                [
-                  { id: "buyer", label: "Buyer" },
-                  { id: "supplier", label: "Supplier" },
-                  { id: "both", label: "Both Buyer & Supplier" },
-                ] as const
-              ).map((role) => (
-                <button
-                  key={role.id}
-                  type="button"
-                  onClick={() => setBusinessRole(role.id)}
-                  className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
-                    businessRole === role.id
-                      ? "border-[#F59E0B] bg-[#F59E0B]/15 text-[#F59E0B]"
-                      : "border-[#303944] bg-[#121820] text-[#A8B0BA] hover:text-[#F1F3F5]"
-                  }`}
-                >
-                  {role.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex justify-end pt-2">
-            <Button type="submit" variant="primary" disabled={saving}>
-              <CheckCircle2 className="h-4 w-4" />
-              {saving ? "Saving..." : "Save Changes"}
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>
+      )}
+    </AppShell>
   );
 }
 
@@ -278,7 +334,7 @@ export default function ProfilePage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#0D1015] text-sm text-[#A8B0BA]">
+        <div className="min-h-screen bg-[#101318] p-8 text-center text-sm text-[#9ca3af]">
           Loading profile...
         </div>
       }

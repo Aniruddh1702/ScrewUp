@@ -12,6 +12,11 @@ export interface ISupplier {
 
 export interface ISupplierDocument extends Omit<ISupplier, "_id">, Document {}
 
+export interface IBulkTier {
+  minQty: number;
+  unitPrice: number;
+}
+
 export interface ISparePart {
   _id?: string;
   partCode: string;
@@ -29,6 +34,13 @@ export interface ISparePart {
   stockQty: number;
   priceInr: number;
   sourceType: string;
+  hsnCode?: string;
+  gstRate?: number;
+  moq?: number;
+  warranty?: string;
+  dimensions?: string;
+  datasheetUrl?: string;
+  bulkTiers?: IBulkTier[];
   supplierTrustScore?: number;
   supplierOnTimeRate?: number;
   supplierVerified?: boolean;
@@ -36,32 +48,78 @@ export interface ISparePart {
 
 export interface ISparePartDocument extends Omit<ISparePart, "_id">, Document {}
 
+export interface IRfqQuote {
+  _id?: string;
+  supplierUserId?: string;
+  supplierName: string;
+  zone: string;
+  unitPrice: number;
+  availableQty: number;
+  etaMinutes: number;
+  notes?: string;
+  accepted?: boolean;
+  createdAt: Date | string;
+}
+
 export interface ISosPing {
   _id?: string;
   query: string;
+  buyerUserId?: string;
   buyerFactory: string;
+  requiredQty?: number;
   resolved: boolean;
+  expiresAt?: Date | string;
+  quotes?: IRfqQuote[];
   createdAt: Date | string;
 }
 
 export interface ISosPingDocument extends Omit<ISosPing, "_id">, Document {}
 
 export type DispatchStatus = "locked" | "in_transit" | "delivered" | "cancelled";
+export type PaymentTerms = "UPI" | "NEFT" | "Net 15" | "Net 30";
+export type PaymentStatus = "pending" | "paid" | "credit";
+export type ApprovalStatus = "approved" | "pending_approval" | "rejected";
+export type ReturnStatus = "none" | "requested" | "approved";
+
+export interface IAuditLogEntry {
+  action: string;
+  actor: string;
+  timestamp: Date | string;
+  note?: string;
+}
 
 export interface IDispatch {
   _id?: string;
+  poNumber?: string;
   partId: string;
   partNumber: string;
   partName?: string;
+  buyerUserId?: string;
   buyer: string;
   supplier: string;
   zone: string;
   qty: number;
   unitPrice: number;
   totalPrice: number;
+  hsnCode?: string;
+  gstRate?: number;
+  taxableAmount?: number;
+  gstAmount?: number;
+  grandTotal?: number;
+  costCenter?: string;
+  paymentTerms?: PaymentTerms;
+  paymentStatus?: PaymentStatus;
+  approvalStatus?: ApprovalStatus;
+  approvedBy?: string;
   etaMinutes: number;
   otp: string;
   status: DispatchStatus;
+  grnNumber?: string;
+  grnReceivedAt?: Date | string | null;
+  grnNotes?: string;
+  returnStatus?: ReturnStatus;
+  returnReason?: string;
+  auditLog?: IAuditLogEntry[];
   createdAt: Date | string;
   deliveredAt?: Date | string | null;
 }
@@ -101,6 +159,21 @@ const SparePartSchema = new Schema<ISparePartDocument>(
       required: true,
       default: "VERIFIED_DEALER",
     },
+    hsnCode: { type: String, default: "84839000", trim: true },
+    gstRate: { type: Number, default: 18, min: 0, max: 28 },
+    moq: { type: Number, default: 1, min: 1 },
+    warranty: { type: String, default: "6 months OEM", trim: true },
+    dimensions: { type: String, default: "", trim: true },
+    datasheetUrl: { type: String, default: "", trim: true },
+    bulkTiers: {
+      type: [
+        {
+          minQty: { type: Number, required: true },
+          unitPrice: { type: Number, required: true },
+        },
+      ],
+      default: [],
+    },
   },
   { timestamps: true }
 );
@@ -115,21 +188,55 @@ SparePartSchema.index({
   keywords: "text",
 });
 
+const RfqQuoteSchema = new Schema<IRfqQuote>(
+  {
+    supplierUserId: { type: String, default: "" },
+    supplierName: { type: String, required: true, trim: true },
+    zone: { type: String, required: true, trim: true },
+    unitPrice: { type: Number, required: true, min: 1 },
+    availableQty: { type: Number, required: true, min: 1 },
+    etaMinutes: { type: Number, default: 25, min: 1 },
+    notes: { type: String, default: "", trim: true },
+    accepted: { type: Boolean, default: false },
+    createdAt: { type: Date, default: Date.now },
+  },
+  { _id: true }
+);
+
 const SosPingSchema = new Schema<ISosPingDocument>({
   query: { type: String, required: true, trim: true },
+  buyerUserId: { type: String, default: "", index: true },
   buyerFactory: {
     type: String,
     required: true,
     default: "Apex Packaging • Hingna MIDC",
   },
+  requiredQty: { type: Number, default: 1, min: 1 },
   resolved: { type: Boolean, default: false },
+  expiresAt: {
+    type: Date,
+    default: () => new Date(Date.now() + 24 * 60 * 60 * 1000),
+  },
+  quotes: { type: [RfqQuoteSchema], default: [] },
   createdAt: { type: Date, default: Date.now },
 });
 
+const AuditLogSchema = new Schema<IAuditLogEntry>(
+  {
+    action: { type: String, required: true },
+    actor: { type: String, required: true },
+    timestamp: { type: Date, default: Date.now },
+    note: { type: String, default: "" },
+  },
+  { _id: false }
+);
+
 const DispatchSchema = new Schema<IDispatchDocument>({
+  poNumber: { type: String, trim: true, index: true },
   partId: { type: String, required: true },
   partNumber: { type: String, required: true, trim: true },
   partName: { type: String, trim: true },
+  buyerUserId: { type: String, default: "", index: true },
   buyer: {
     type: String,
     required: true,
@@ -140,6 +247,28 @@ const DispatchSchema = new Schema<IDispatchDocument>({
   qty: { type: Number, required: true, min: 1, default: 1 },
   unitPrice: { type: Number, required: true, min: 0 },
   totalPrice: { type: Number, required: true, min: 0 },
+  hsnCode: { type: String, default: "84839000" },
+  gstRate: { type: Number, default: 18 },
+  taxableAmount: { type: Number, default: 0 },
+  gstAmount: { type: Number, default: 0 },
+  grandTotal: { type: Number, default: 0 },
+  costCenter: { type: String, default: "Maintenance - Line 1" },
+  paymentTerms: {
+    type: String,
+    enum: ["UPI", "NEFT", "Net 15", "Net 30"],
+    default: "Net 15",
+  },
+  paymentStatus: {
+    type: String,
+    enum: ["pending", "paid", "credit"],
+    default: "credit",
+  },
+  approvalStatus: {
+    type: String,
+    enum: ["approved", "pending_approval", "rejected"],
+    default: "approved",
+  },
+  approvedBy: { type: String, default: "" },
   etaMinutes: { type: Number, required: true, min: 1 },
   otp: { type: String, required: true },
   status: {
@@ -147,6 +276,16 @@ const DispatchSchema = new Schema<IDispatchDocument>({
     enum: ["locked", "in_transit", "delivered", "cancelled"],
     default: "locked",
   },
+  grnNumber: { type: String, default: "" },
+  grnReceivedAt: { type: Date, default: null },
+  grnNotes: { type: String, default: "" },
+  returnStatus: {
+    type: String,
+    enum: ["none", "requested", "approved"],
+    default: "none",
+  },
+  returnReason: { type: String, default: "" },
+  auditLog: { type: [AuditLogSchema], default: [] },
   createdAt: { type: Date, default: Date.now },
   deliveredAt: { type: Date, default: null },
 });

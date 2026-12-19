@@ -40,8 +40,8 @@ export function CategorySidebar({
         }}
         className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition ${
           selectedCategory === "All Parts"
-            ? "border border-[#F59E0B]/45 bg-[#F59E0B]/15 text-[#F59E0B]"
-            : "border border-transparent text-[#F1F3F5] hover:bg-[#222831]"
+            ? "border border-[#C7F34A]/50 bg-[#C7F34A]/15 text-[#C7F34A]"
+            : "border border-transparent text-white hover:bg-white/5"
         }`}
       >
         <span className="flex items-center gap-2.5">
@@ -66,8 +66,8 @@ export function CategorySidebar({
             }}
             className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition ${
               active
-                ? "border border-[#F59E0B]/45 bg-[#F59E0B]/15 text-[#F59E0B]"
-                : "border border-transparent text-[#A8B0BA] hover:bg-[#222831] hover:text-[#F1F3F5]"
+                ? "border border-[#C7F34A]/50 bg-[#C7F34A]/15 text-[#C7F34A]"
+                : "border border-transparent text-[#9ca3af] hover:bg-white/5 hover:text-white"
             }`}
           >
             <span className="flex min-w-0 items-center gap-2.5">

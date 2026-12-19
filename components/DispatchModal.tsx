@@ -46,6 +46,11 @@ export function DispatchModal({
         body: JSON.stringify({ partId: part._id, qty }),
       });
       const data = await res.json();
+      if (res.status === 401) {
+        pushToast("Please sign in to confirm dispatch.", "error");
+        window.location.href = `/auth/signin?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+        return;
+      }
       if (!res.ok) throw new Error(data.error || "Dispatch failed");
 
       setConfirmed({

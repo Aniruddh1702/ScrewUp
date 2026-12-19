@@ -11,8 +11,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { CategorySummary } from "@/components/CategorySidebar";
 import { BuyView, AiSubstituteItem } from "@/components/BuyView";
-import { DispatchModal } from "@/components/DispatchModal";
+import { ProductDetailDrawer } from "@/components/ProductDetailDrawer";
 import { useToast } from "@/components/ui/Toast";
+import { slugToCategory } from "@/lib/categories";
 import type { ISosPing, ISparePart } from "@/models/Inventory";
 
 const RECENT_KEY = "lineup_recent_searches";
@@ -46,9 +47,11 @@ function MarketplaceInner() {
   const [debouncedQuery, setDebouncedQuery] = useState(
     () => searchParams.get("q") || ""
   );
-  const [selectedCategory, setSelectedCategory] = useState(
-    () => searchParams.get("cat") || "All Parts"
-  );
+  const [selectedCategory, setSelectedCategory] = useState(() => {
+    const raw = searchParams.get("cat") || "";
+    if (!raw || raw === "All Parts") return "All Parts";
+    return slugToCategory(raw)?.name || raw;
+  });
   const [selectedSubcategory, setSelectedSubcategory] = useState(
     () => searchParams.get("sub") || "All"
   );
@@ -58,8 +61,12 @@ function MarketplaceInner() {
   const [selectedBrand, setSelectedBrand] = useState(
     () => searchParams.get("brand") || "All brands"
   );
+  const [selectedSupplier, setSelectedSupplier] = useState(
+    () => searchParams.get("supplier") || ""
+  );
   const [inStockOnly, setInStockOnly] = useState(
-    () => searchParams.get("inStock") === "true"
+    () =>
+      searchParams.get("inStock") === "true" || searchParams.get("stock") === "1"
   );
   const [sortBy, setSortBy] = useState(
     () => searchParams.get("sort") || "eta"
@@ -84,11 +91,18 @@ function MarketplaceInner() {
 
   useEffect(() => {
     const q = searchParams.get("q") || "";
-    const cat = searchParams.get("cat") || "All Parts";
+    const rawCat = searchParams.get("cat") || "";
+    const cat =
+      !rawCat || rawCat === "All Parts"
+        ? "All Parts"
+        : slugToCategory(rawCat)?.name || rawCat;
     const sub = searchParams.get("sub") || "All";
     const zone = searchParams.get("zone") || "All zones";
     const brand = searchParams.get("brand") || "All brands";
-    const inStock = searchParams.get("inStock") === "true";
+    const sup = searchParams.get("supplier") || "";
+    const inStock =
+      searchParams.get("inStock") === "true" ||
+      searchParams.get("stock") === "1";
     const sort = searchParams.get("sort") || "eta";
 
     setSearchInput(q);
@@ -97,6 +111,7 @@ function MarketplaceInner() {
     setSelectedSubcategory(sub);
     setSelectedZone(zone);
     setSelectedBrand(brand);
+    setSelectedSupplier(sup);
     setInStockOnly(inStock);
     setSortBy(sort);
   }, [searchParams]);
@@ -144,6 +159,7 @@ function MarketplaceInner() {
     selectedBrand,
     selectedCategory,
     selectedSubcategory,
+    selectedSupplier,
     selectedZone,
     sortBy,
   ]);
@@ -171,6 +187,7 @@ function MarketplaceInner() {
       if (selectedSubcategory !== "All") params.set("sub", selectedSubcategory);
       if (selectedZone !== "All zones") params.set("zone", selectedZone);
       if (selectedBrand !== "All brands") params.set("brand", selectedBrand);
+      if (selectedSupplier) params.set("supplier", selectedSupplier);
       if (inStockOnly) params.set("inStock", "true");
       params.set("sort", sortBy);
       params.set("limit", String(limit));
@@ -200,6 +217,7 @@ function MarketplaceInner() {
     selectedBrand,
     selectedCategory,
     selectedSubcategory,
+    selectedSupplier,
     selectedZone,
     sortBy,
   ]);
@@ -376,9 +394,7 @@ function MarketplaceInner() {
               onChangeViewMode={setViewMode}
               onLoadMore={() => setLimit((l) => l + 12)}
               hasMore={parts.length < totalMatchedCount}
-              onOpenDetail={(p) =>
-                router.push(`/marketplace/${encodeURIComponent(String(p._id))}`)
-              }
+              onOpenDetail={(p) => setDispatchPart(p)}
               onDispatch={(part) => {
                 if (!requireAuth("/marketplace")) return;
                 setDispatchPart(part);
@@ -390,10 +406,10 @@ function MarketplaceInner() {
               broadcasting={broadcasting}
             />
 
-            <DispatchModal
+            <ProductDetailDrawer
               part={dispatchPart}
               onClose={() => setDispatchPart(null)}
-              onSuccess={() => {
+              onRequestConfirmed={() => {
                 fetchInventory();
               }}
             />
