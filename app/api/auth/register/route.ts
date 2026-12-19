@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
       password?: string;
       companyName?: string;
       zone?: string;
-      role?: "buyer" | "supplier";
+      role?: "buyer" | "supplier" | "both";
     };
 
     if (!name?.trim() || !email?.trim() || !password || !companyName?.trim() || !zone?.trim()) {
@@ -50,7 +50,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const userRole = role === "supplier" ? "supplier" : "buyer";
+    const userRole =
+      role === "supplier" || role === "both" ? role : "buyer";
     const created = await User.create({
       name: name.trim(),
       email: normalizedEmail,
@@ -74,7 +75,7 @@ export async function POST(request: NextRequest) {
     response.cookies.set(SESSION_COOKIE_NAME, token, {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: request.nextUrl.protocol === "https:",
       path: "/",
       maxAge: 60 * 60 * 24 * 7,
     });

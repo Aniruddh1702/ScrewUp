@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import mongoose from "mongoose";
 
 interface MongooseCache {
@@ -31,7 +33,7 @@ async function getEffectiveMongoUri(): Promise<string> {
     return configuredUri;
   }
 
-  // Try local MongoDB first with a short timeout; if unavailable, start mongodb-memory-server
+  // Try local MongoDB first with a short timeout; if unavailable, start persistent local MongoDB
   if (configuredUri) {
     try {
       await mongoose.connect(configuredUri, {
@@ -44,9 +46,23 @@ async function getEffectiveMongoUri(): Promise<string> {
     }
   }
 
+  // On Vercel serverless, a remote MONGODB_URI (e.g. MongoDB Atlas) is required
+  if (process.env.VERCEL) {
+    throw new Error(
+      "MONGODB_URI is not configured for Vercel. Add a remote MongoDB Atlas URI (mongodb+srv://...) in Vercel Project Settings -> Environment Variables and redeploy."
+    );
+  }
+
+  const dbPath = path.join(process.cwd(), ".mongodb-data");
+  fs.mkdirSync(dbPath, { recursive: true });
+
   const { MongoMemoryServer } = await import("mongodb-memory-server");
   const mongod = await MongoMemoryServer.create({
     binary: { version: "8.0.4" },
+    instance: {
+      dbPath,
+      storageEngine: "wiredTiger",
+    },
   });
   cached.memoryServerStarted = true;
   return mongod.getUri();

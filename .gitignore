@@ -31,6 +31,9 @@ yarn-error.log*
 # env files
 .env*
 
+# local persistent mongodb data
+/.mongodb-data/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
